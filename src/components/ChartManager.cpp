@@ -9,10 +9,10 @@ void ChartManager::Init(TChart *chart) {
     if (!targetChart) return;
 
     if (targetChart->SeriesCount() > 0) {
-        targetChart->Series[0]->VerticalAxis = aLeftAxis;
+        targetChart->Series[0]->VertAxis = aLeftAxis;
     }
     if (targetChart->SeriesCount() > 1) {
-        targetChart->Series[1]->VerticalAxis = aRightAxis;
+        targetChart->Series[1]->VertAxis = aRightAxis;
     }
 
     targetChart->LeftAxis->Visible = true;

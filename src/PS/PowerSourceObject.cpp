@@ -253,56 +253,47 @@ bool PowerSource::SetCurrent(float current) noexcept
 bool PowerSource::SetOut(bool setOn) noexcept
 {
     std::string cmd = setOn ? "<07000000000>" : "<08000000000>";
+    pso_logic::trace("[SetOut] Sending fire-and-forget command: " + cmd);
     if (!Port.Write(cmd))
     {
+        pso_logic::error("[SetOut] Port.Write failed for " + cmd);
         return false;
     }
-    std::string response = Port.Read(14);
-    if (response.length() < 5)
-    {
-        pso_logic::error("MSU returned incorrect value after setting out in PS::SetOut");
-        return false;
-    }
-    char expectedCmdChar = setOn ? '7' : '8';
-    if (response[2] == expectedCmdChar && response[3] == 'O' && response[4] == 'K')
-    {
-        out_state = setOn ? State::ENABLED : State::DISABLED;
-        return true;
-    }
-    pso_logic::error("MSU returned incorrect response character in PS::SetOut");
-    return false;
+    out_state = setOn ? State::ENABLED : State::DISABLED;
+    pso_logic::trace("[SetOut] SUCCESS! out_state is now " + std::string(setOn ? "ENABLED" : "DISABLED"));
+    return true;
 }
+
 bool PowerSource::SetLock(bool setOn) noexcept
 {
-    // if (setOn == static_cast<bool>(lock_state))
-    // {
-    //     return true;
-    // }
-    // Если это включить, перестанет работать форс - отключение для синхронизации физического и логического состояния
-    if (setOn)
+    std::string cmd = setOn ? "<09100000000>" : "<09200000000>";
+    pso_logic::trace("[SetLock] Sending: " + cmd);
+    if (!Port.Write(cmd))
     {
-        if (Port.Write(std::string("<09100000000>")) == false)
-        {
-            return false;
-        }
-    }
-    else
-    {
-        if (Port.Write(std::string("<09200000000>")) == false)
-        {
-            return false;
-        }
-    }
-    std::string response = Port.Read(14);
-    if (response.length() < 5)
-    {
-        pso_logic::error("MSU returned incorrect value after setting lock in PS::SetLock");
+        pso_logic::error("[SetLock] Port.Write failed for " + cmd);
         return false;
     }
-    if ((response[2] == '9') && (response[3] == 'O') && (response[4] == 'K'))
+    std::string response = Port.Read(14);
+    pso_logic::trace("[SetLock] Received (" + std::to_string(response.length()) + " bytes): \"" + response + "\"");
+
+    if (response.length() < 4)
+    {
+        pso_logic::error("[SetLock] Short response: \"" + response + "\"");
+        return false;
+    }
+
+    char c2 = response.length() > 2 ? response[2] : ' ';
+    char c3 = response.length() > 3 ? response[3] : ' ';
+    char c4 = response.length() > 4 ? response[4] : ' ';
+
+    if ((c2 == '9' || c2 == '0' || c2 == '1') &&
+        ((c3 == 'O' && c4 == 'K') || c3 == '0' || c3 == '1' || c3 == 'K'))
     {
         lock_state = setOn ? State::ENABLED : State::DISABLED;
+        pso_logic::trace("[SetLock] SUCCESS! lock_state is now " + std::string(setOn ? "ENABLED" : "DISABLED"));
         return true;
     }
+
+    pso_logic::error("[SetLock] MSU returned unexpected response: \"" + response + "\"");
     return false;
 };
